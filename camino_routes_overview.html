@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camino de Santiago 2026 — Route Comparison</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<style>
+  :root{
+    --cream:#faf6ee;
+    --paper:#fffdf8;
+    --ink:#2e2620;
+    --muted:#6b5f52;
+    --line:#e4d9c6;
+    --gold:#c99a2e;
+    --terracotta:#b5573a;
+    --frances:#c1432b;
+    --portugues:#2f7a5c;
+    --salvador:#2b5b8c;
+    --shadow:0 2px 10px rgba(60,45,25,0.08);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Georgia','Iowan Old Style',serif;
+    background:var(--cream);
+    color:var(--ink);
+    line-height:1.55;
+  }
+  header.hero{
+    padding:56px 24px 40px;
+    text-align:center;
+    background:linear-gradient(180deg,#fff 0%, var(--cream) 100%);
+    border-bottom:1px solid var(--line);
+  }
+  header.hero h1{
+    font-size:2.4rem;
+    margin:0 0 8px;
+    letter-spacing:0.3px;
+  }
+  header.hero p.sub{
+    color:var(--muted);
+    font-size:1.05rem;
+    max-width:640px;
+    margin:0 auto;
+    font-family:Helvetica,Arial,sans-serif;
+  }
+  header.hero .facts{
+    margin-top:18px;
+    display:flex;
+    justify-content:center;
+    gap:28px;
+    flex-wrap:wrap;
+    font-family:Helvetica,Arial,sans-serif;
+    font-size:0.85rem;
+    color:var(--muted);
+  }
+  header.hero .facts b{color:var(--ink);}
+  nav.toc{
+    position:sticky; top:0; z-index:50;
+    background:rgba(250,246,238,0.96);
+    backdrop-filter:blur(4px);
+    border-bottom:1px solid var(--line);
+    display:flex; justify-content:center; gap:2px;
+    padding:10px 12px;
+    flex-wrap:wrap;
+    font-family:Helvetica,Arial,sans-serif;
+  }
+  nav.toc a{
+    color:var(--ink);
+    text-decoration:none;
+    font-size:0.82rem;
+    padding:8px 14px;
+    border-radius:20px;
+    white-space:nowrap;
+  }
+  nav.toc a:hover{background:#f0e6d2;}
+  main{max-width:1080px; margin:0 auto; padding:0 20px 80px;}
+  section{padding:48px 0; border-bottom:1px solid var(--line);}
+  section:last-child{border-bottom:none;}
+  h2{font-size:1.6rem; margin:0 0 6px;}
+  h2 .num{color:var(--gold); font-family:Helvetica,Arial,sans-serif; font-weight:700; margin-right:8px;}
+  p.lead{color:var(--muted); font-family:Helvetica,Arial,sans-serif; font-size:0.95rem; max-width:760px;}
+
+  /* comparison table */
+  table.compare{
+    width:100%; border-collapse:collapse; margin-top:20px;
+    font-family:Helvetica,Arial,sans-serif; font-size:0.92rem;
+    background:var(--paper); box-shadow:var(--shadow); border-radius:8px; overflow:hidden;
+  }
+  table.compare th, table.compare td{
+    padding:14px 16px; text-align:left; border-bottom:1px solid var(--line);
+  }
+  table.compare th{background:#f3ecdc; font-weight:700; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted);}
+  table.compare tr:last-child td{border-bottom:none;}
+  .dot-row{white-space:nowrap; letter-spacing:2px;}
+  .dot-on{color:var(--terracotta);}
+  .dot-off{color:#ddd0b8;}
+  .route-name{font-weight:700;}
+  .swatch{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px;}
+
+  /* map */
+  #map{
+    height:520px; border-radius:12px; box-shadow:var(--shadow); margin-top:18px;
+    border:1px solid var(--line);
+  }
+  .map-legend{
+    display:flex; gap:18px; flex-wrap:wrap; margin-top:14px;
+    font-family:Helvetica,Arial,sans-serif; font-size:0.85rem;
+  }
+  .map-legend label{display:flex; align-items:center; gap:8px; cursor:pointer; color:var(--muted);}
+  .map-legend input{accent-color:var(--terracotta);}
+  .legend-line{display:inline-block; width:22px; height:4px; border-radius:2px;}
+
+  /* route cards */
+  .route-card{
+    background:var(--paper); border-radius:12px; box-shadow:var(--shadow);
+    padding:28px 30px; margin-top:22px; border-left:6px solid var(--gold);
+  }
+  .route-card.frances{border-left-color:var(--frances);}
+  .route-card.portugues{border-left-color:var(--portugues);}
+  .route-card.salvador{border-left-color:var(--salvador);}
+  .route-card h3{margin:0 0 4px; font-size:1.3rem;}
+  .route-meta{
+    font-family:Helvetica,Arial,sans-serif; color:var(--muted); font-size:0.85rem; margin-bottom:16px;
+  }
+  .pros-cons{display:grid; grid-template-columns:1fr 1fr; gap:20px; font-family:Helvetica,Arial,sans-serif; font-size:0.92rem;}
+  .pros-cons h4{margin:0 0 8px; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em;}
+  .pros h4{color:#2f7a4f;}
+  .cons h4{color:var(--terracotta);}
+  .pros-cons ul{margin:0; padding-left:18px;}
+  .pros-cons li{margin-bottom:6px;}
+  .research-note{
+    background:#f6f1e4; border-radius:8px; padding:14px 16px; margin-top:18px;
+    font-family:Helvetica,Arial,sans-serif; font-size:0.88rem; color:var(--muted);
+  }
+  .research-note b{color:var(--ink);}
+  details{margin-top:18px;}
+  summary{
+    cursor:pointer; font-family:Helvetica,Arial,sans-serif; font-weight:700; font-size:0.88rem;
+    color:var(--terracotta); padding:8px 0;
+  }
+  table.itinerary{width:100%; border-collapse:collapse; margin-top:10px; font-family:Helvetica,Arial,sans-serif; font-size:0.86rem;}
+  table.itinerary th{text-align:left; color:var(--muted); font-size:0.75rem; text-transform:uppercase; padding:6px 10px; border-bottom:2px solid var(--line);}
+  table.itinerary td{padding:6px 10px; border-bottom:1px solid var(--line);}
+  table.itinerary tr:nth-child(even){background:#faf5ea;}
+
+  /* recommendation */
+  .verdict-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:20px;}
+  .verdict-card{background:var(--paper); border-radius:10px; padding:18px; box-shadow:var(--shadow); font-family:Helvetica,Arial,sans-serif; font-size:0.88rem;}
+  .verdict-card h4{margin:0 0 8px; font-size:1rem;}
+  .verdict-card .score{font-size:0.78rem; color:var(--muted); margin-bottom:8px;}
+  .highlight-box{
+    background:linear-gradient(135deg,#fff8e8,#fdf1de); border:1px solid #eddcb5; border-radius:12px;
+    padding:22px 26px; margin-top:24px; font-family:Helvetica,Arial,sans-serif; font-size:0.95rem;
+  }
+  .highlight-box b{color:var(--terracotta);}
+
+  /* alternatives */
+  .alt-grid{display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:20px;}
+  .alt-card{background:var(--paper); border-radius:12px; box-shadow:var(--shadow); padding:22px 26px; font-family:Helvetica,Arial,sans-serif; font-size:0.9rem; border-top:4px solid var(--gold);}
+  .alt-card h3{font-family:Georgia,serif; margin:0 0 8px; font-size:1.15rem;}
+
+  footer{
+    text-align:center; padding:30px 20px 50px; font-family:Helvetica,Arial,sans-serif;
+    color:var(--muted); font-size:0.8rem;
+  }
+  footer a{color:var(--terracotta);}
+  .sources{max-width:760px; margin:14px auto 0; text-align:left; font-size:0.78rem;}
+  .sources li{margin-bottom:4px;}
+
+  @media(max-width:720px){
+    .pros-cons{grid-template-columns:1fr;}
+    .verdict-grid{grid-template-columns:1fr;}
+    .alt-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>Camino de Santiago, June 2026</h1>
+  <p class="sub">Three 21-day route options compared side by side — social atmosphere, scenery, history, and difficulty — plus a map of all three and a couple of alternatives worth considering.</p>
+  <div class="facts">
+    <span><b>Start:</b> June 1</span>
+    <span><b>Duration:</b> 21 days</span>
+    <span><b>Finish:</b> Santiago de Compostela</span>
+    <span><b>Priorities:</b> social experience + scenic/historical richness</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#compare">At a Glance</a>
+  <a href="#map">Map</a>
+  <a href="#frances">Francés</a>
+  <a href="#portugues">Portugués</a>
+  <a href="#salvador">Salvador + Primitivo</a>
+  <a href="#verdict">Which One?</a>
+  <a href="#alternatives">Other Ideas</a>
+</nav>
+
+<main>
+
+  <section id="compare">
+    <h2><span class="num">01</span>At a Glance</h2>
+    <p class="lead">Updated with 2025 pilgrim-registration data from the Pilgrim's Reception Office in Santiago, so the "social" ratings reflect actual current traffic, not just reputation.</p>
+    <table class="compare">
+      <tr>
+        <th>Route</th><th>Distance / Days</th><th>Social</th><th>Scenery</th><th>History</th><th>Difficulty</th><th>2025 pilgrims on route</th>
+      </tr>
+      <tr>
+        <td class="route-name"><span class="swatch" style="background:var(--frances)"></span>Camino Francés <br><span style="font-weight:400;color:var(--muted);font-size:0.85em;">from Burgos</span></td>
+        <td>490 km / 20</td>
+        <td class="dot-row"><span class="dot-on">●●●●●</span></td>
+        <td class="dot-row"><span class="dot-on">●●●</span><span class="dot-off">○○</span></td>
+        <td class="dot-row"><span class="dot-on">●●●●</span><span class="dot-off">○</span></td>
+        <td class="dot-row"><span class="dot-on">●●●</span><span class="dot-off">○○</span></td>
+        <td>~242,000 (46% of all Camino traffic)</td>
+      </tr>
+      <tr>
+        <td class="route-name"><span class="swatch" style="background:var(--portugues)"></span>Camino Portugués <br><span style="font-weight:400;color:var(--muted);font-size:0.85em;">Porto + Finisterre</span></td>
+        <td>330 km / 14 + rest</td>
+        <td class="dot-row"><span class="dot-on">●●●</span><span class="dot-off">○○</span></td>
+        <td class="dot-row"><span class="dot-on">●●●●</span><span class="dot-off">○</span></td>
+        <td class="dot-row"><span class="dot-on">●●●</span><span class="dot-off">○○</span></td>
+        <td class="dot-row"><span class="dot-on">●●</span><span class="dot-off">○○○</span></td>
+        <td>~100,800 Central + 89,500 Coastal</td>
+      </tr>
+      <tr>
+        <td class="route-name"><span class="swatch" style="background:var(--salvador)"></span>Salvador + Primitivo <br><span style="font-weight:400;color:var(--muted);font-size:0.85em;">from León</span></td>
+        <td>450 km / 20</td>
+        <td class="dot-row"><span class="dot-on">●</span><span class="dot-off">○○○○</span></td>
+        <td class="dot-row"><span class="dot-on">●●●●●</span></td>
+        <td class="dot-row"><span class="dot-on">●●●●</span><span class="dot-off">○</span></td>
+        <td class="dot-row"><span class="dot-on">●●●●</span><span class="dot-off">○</span></td>
+        <td>~28,000 (Primitivo only, least-walked major route)</td>
+      </tr>
+    </table>
+    <div class="research-note">
+      <b>Worth knowing:</b> the Salvador + Primitivo route rejoins the Camino Francés at Melide (day 16 of 20), so the final ~80 km into Santiago are shared with the busiest route in the network. In practice it isn't 20 days of solitude followed by nothing — it's roughly two weeks of near-total quiet followed by a genuinely social, crowded finish. That changes the calculus if you want solitude <i>and</i> a festive last few days.
+    </div>
+  </section>
+
+  <section id="map">
+    <h2><span class="num">02</span>All Three Routes, One Map</h2>
+    <p class="lead">Toggle routes on/off. Lines are approximate (drawn through each stage town listed in the itineraries below), not GPS-surveyed tracks.</p>
+    <div id="map"></div>
+    <div class="map-legend">
+      <label><input type="checkbox" id="toggle-frances" checked><span class="legend-line" style="background:var(--frances)"></span> Camino Francés (Burgos → Santiago)</label>
+      <label><input type="checkbox" id="toggle-portugues" checked><span class="legend-line" style="background:var(--portugues)"></span> Camino Portugués (Porto → Santiago → Finisterre)</label>
+      <label><input type="checkbox" id="toggle-salvador" checked><span class="legend-line" style="background:var(--salvador)"></span> Salvador + Primitivo (León → Oviedo → Santiago)</label>
+    </div>
+  </section>
+
+  <section id="frances">
+    <h2><span class="num">03</span>Option 1 — Camino Francés</h2>
+    <div class="route-meta">490 km · 20 days · from Burgos</div>
+    <div class="route-card frances">
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Pros</h4>
+          <ul>
+            <li>By far the most social — nearly half of all Camino pilgrims walk some portion of this route, so albergues, bars, and communal dinners are lively every night.</li>
+            <li>Historic weight: Burgos and León cathedrals, the Templar towns of the Meseta, O Cebreiro's stone huts.</li>
+            <li>Best infrastructure of any Camino — frequent towns, buses/trains for contingencies, widest range of albergues.</li>
+            <li>Fits 21 days almost exactly with no padding needed.</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Cons</h4>
+          <ul>
+            <li>Can feel crowded and commercial, especially the last 100 km from Sarria where day-hikers join en masse for their Compostela.</li>
+            <li>Meseta days (Hontanas through León) are flat, exposed, and can hit the low-to-mid 20s°C by early afternoon with little shade.</li>
+            <li>Least scenic variety of the three — long straight stretches through farmland.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="research-note">
+        <b>June conditions:</b> June is one of the better months on the Francés — mornings cool (13°C/55°F), afternoons warm (22–25°C/72–77°F), and only about 5 rainy days expected across the month. Crowds build through the month as summer holidays start, but June is still calmer than May or September on the Meseta specifically. Booking albergues a day ahead is wise from mid-June on.
+      </div>
+      <details>
+        <summary>Full 20-day itinerary</summary>
+        <table class="itinerary">
+          <tr><th>Day</th><th>Stage</th><th>Distance</th></tr>
+          <tr><td>1</td><td>Burgos → Hontanas</td><td>31 km</td></tr>
+          <tr><td>2</td><td>Hontanas → Boadilla del Camino</td><td>28 km</td></tr>
+          <tr><td>3</td><td>Boadilla → Carrión de los Condes</td><td>25 km</td></tr>
+          <tr><td>4</td><td>Carrión → Terradillos de los Templarios</td><td>27 km</td></tr>
+          <tr><td>5</td><td>Terradillos → El Burgo Ranero</td><td>31 km</td></tr>
+          <tr><td>6</td><td>El Burgo Ranero → León</td><td>37 km</td></tr>
+          <tr><td>7</td><td>León → Villadangos del Páramo</td><td>21 km</td></tr>
+          <tr><td>8</td><td>Villadangos → Astorga</td><td>28 km</td></tr>
+          <tr><td>9</td><td>Astorga → Rabanal del Camino</td><td>20 km</td></tr>
+          <tr><td>10</td><td>Rabanal → Ponferrada (via Cruz de Ferro)</td><td>32 km</td></tr>
+          <tr><td>11</td><td>Ponferrada → Villafranca del Bierzo</td><td>24 km</td></tr>
+          <tr><td>12</td><td>Villafranca → O Cebreiro (mountain climb)</td><td>28 km</td></tr>
+          <tr><td>13</td><td>O Cebreiro → Triacastela</td><td>21 km</td></tr>
+          <tr><td>14</td><td>Triacastela → Sarria</td><td>18 km</td></tr>
+          <tr><td>15</td><td>Sarria → Portomarín</td><td>22 km</td></tr>
+          <tr><td>16</td><td>Portomarín → Palas de Rei</td><td>25 km</td></tr>
+          <tr><td>17</td><td>Palas de Rei → Melide</td><td>15 km</td></tr>
+          <tr><td>18</td><td>Melide → Arzúa</td><td>14 km</td></tr>
+          <tr><td>19</td><td>Arzúa → O Pedrouzo</td><td>19 km</td></tr>
+          <tr><td>20</td><td>O Pedrouzo → Santiago</td><td>20 km</td></tr>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <section id="portugues">
+    <h2><span class="num">04</span>Option 2 — Camino Portugués</h2>
+    <div class="route-meta">330 km · ~14 walking days + rest days · Porto to Santiago, then on to Finisterre</div>
+    <div class="route-card portugues">
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Pros</h4>
+          <ul>
+            <li>Calmer than the Francés but still genuinely social, especially once the Portuguese and Spanish flows merge around Tui.</li>
+            <li>Porto, Ponte de Lima, and vineyard country give it a different character — more Portuguese wine-country charm than pilgrim-trail grit.</li>
+            <li>Milder, more even June weather than the Meseta.</li>
+            <li>Ends at the Atlantic in Finisterre — genuinely earns the "end of the world" ending.</li>
+            <li>Shortest of the three, leaving built-in slack to add rest days without rushing.</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Cons</h4>
+          <ul>
+            <li>Less historic weight than the Francés or Salvador+Primitivo — fewer standout monuments along the way.</li>
+            <li>You have to deliberately add ~7 rest/buffer days to fill 21 — this itinerary distributes some in Santiago, but they could go at Barcelos or Tui instead.</li>
+            <li>Thinner pilgrim infrastructure on the Portuguese leg (Porto to Tui) than on either Spanish route.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="research-note">
+        <b>Central vs. Coastal:</b> this itinerary follows the traditional Central route. In 2025, roughly 100,800 pilgrims walked the Central route versus 89,500 on the Coastal route — Central still wins on company, Coastal wins on solitude and flat, dramatic ocean scenery but has grown fast (up ~20% year over year). If scenery matters more than sociability, swapping to the Coastal route (or the Variante Espiritual finish, which ends with a boat crossing on the Ría de Arousa) is a strong option.
+      </div>
+      <details>
+        <summary>Full itinerary (14 walking stages + rest days)</summary>
+        <table class="itinerary">
+          <tr><th>Day</th><th>Stage</th><th>Distance</th></tr>
+          <tr><td>1</td><td>Porto → Arcos</td><td>25 km</td></tr>
+          <tr><td>2</td><td>Arcos → Barcelos</td><td>34 km</td></tr>
+          <tr><td>3</td><td>Barcelos → Ponte de Lima (can be split)</td><td>34 km</td></tr>
+          <tr><td>4</td><td>Ponte de Lima → Rubiães</td><td>18 km</td></tr>
+          <tr><td>5</td><td>Rubiães → Tui (crosses into Spain)</td><td>18 km</td></tr>
+          <tr><td>6</td><td>Tui → O Porriño</td><td>17 km</td></tr>
+          <tr><td>7</td><td>O Porriño → Redondela</td><td>16 km</td></tr>
+          <tr><td>8</td><td>Redondela → Pontevedra</td><td>20 km</td></tr>
+          <tr><td>9</td><td>Pontevedra → Caldas de Reis</td><td>21 km</td></tr>
+          <tr><td>10</td><td>Caldas de Reis → Padrón</td><td>19 km</td></tr>
+          <tr><td>11</td><td>Padrón → Santiago</td><td>25 km</td></tr>
+          <tr><td>12</td><td>Rest day in Santiago (or distribute at Barcelos/Tui instead)</td><td>—</td></tr>
+          <tr><td>13</td><td>Santiago → Negreira</td><td>21 km</td></tr>
+          <tr><td>14</td><td>Negreira → Olveiroa</td><td>32 km</td></tr>
+          <tr><td>15</td><td>Olveiroa → Finisterre</td><td>31 km</td></tr>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <section id="salvador">
+    <h2><span class="num">05</span>Option 3 — Camino Salvador + Primitivo</h2>
+    <div class="route-meta">450 km · 20 days · from León via Oviedo</div>
+    <div class="route-card salvador">
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>Pros</h4>
+          <ul>
+            <li>Most scenic and dramatic terrain by far — wild mountain country through Asturias, including the Hospitales high route.</li>
+            <li>The Primitivo is the oldest Camino route; Oviedo's cathedral and the Roman walls of Lugo add serious historical weight.</li>
+            <li>Peaceful — only ~28,000 pilgrims walked the Primitivo in 2025, versus ~242,000 on the Francés, so real solitude on the trail and no competition for beds.</li>
+            <li>Rejoins the Camino Francés at Melide for the final four stages, so the trip ends with the same social, festive finish as Option 1.</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>Cons</h4>
+          <ul>
+            <li>Least social of the three for the first ~16 days — small pilgrim pool, quieter evenings.</li>
+            <li>Two demanding mountain crossings (Pajares, and the Hospitales route out of Borres) with real elevation gain and, on Hospitales, no services for roughly 24 km.</li>
+            <li>Sparse albergues in mountain villages — little slack to rearrange if a stage doesn't go to plan.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="research-note">
+        <b>Difficulty and timing:</b> the Primitivo is widely rated the toughest major Camino route — continuous climbing, exposed ridgelines, and the Hospitales stage in particular should only be attempted in clear weather. Late April through early October is the walkable window, and May–June–September are considered the sweet spot for weather and moderate (not overwhelming) crowds, so a June 1 start lines up well. Hospitales should be skipped in poor visibility in favor of the lower alternate via Pola de Allande.
+      </div>
+      <details>
+        <summary>Full 20-day itinerary</summary>
+        <table class="itinerary">
+          <tr><th>Day</th><th>Stage</th><th>Distance</th></tr>
+          <tr><td>1</td><td>León → La Robla</td><td>27 km</td></tr>
+          <tr><td>2</td><td>La Robla → Poladura de la Tercia</td><td>23 km</td></tr>
+          <tr><td>3</td><td>Poladura → Pajares (mountain crossing, 1,560 m)</td><td>14 km</td></tr>
+          <tr><td>4</td><td>Pajares → Pola de Lena</td><td>25–28 km</td></tr>
+          <tr><td>5</td><td>Pola de Lena → Oviedo</td><td>32 km</td></tr>
+          <tr><td>6</td><td>Oviedo → Grado</td><td>25 km</td></tr>
+          <tr><td>7</td><td>Grado → Salas</td><td>22 km</td></tr>
+          <tr><td>8</td><td>Salas → Tineo</td><td>20 km</td></tr>
+          <tr><td>9</td><td>Tineo → Borres</td><td>18 km</td></tr>
+          <tr><td>10</td><td>Borres → Berducedo (via Hospitales route — toughest day, ~1,260 m gain, no services 24 km)</td><td>24–28 km</td></tr>
+          <tr><td>11</td><td>Berducedo → Grandas de Salime</td><td>21 km</td></tr>
+          <tr><td>12</td><td>Grandas de Salime → A Fonsagrada (enters Galicia)</td><td>22–26 km</td></tr>
+          <tr><td>13</td><td>A Fonsagrada → O Cádavo</td><td>23–25 km</td></tr>
+          <tr><td>14</td><td>O Cádavo → Lugo (Roman walls, good rest-day spot)</td><td>30 km</td></tr>
+          <tr><td>15</td><td>Lugo → Ferreira</td><td>20–26 km</td></tr>
+          <tr><td>16</td><td>Ferreira → Melide (joins Camino Francés)</td><td>21–28 km</td></tr>
+          <tr><td>17</td><td>Melide → Arzúa</td><td>14 km</td></tr>
+          <tr><td>18</td><td>Arzúa → O Pedrouzo</td><td>19 km</td></tr>
+          <tr><td>19</td><td>O Pedrouzo → outskirts of Santiago</td><td>15 km</td></tr>
+          <tr><td>20</td><td>Final stretch into Santiago de Compostela</td><td>5–8 km</td></tr>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <section id="verdict">
+    <h2><span class="num">06</span>Which One Fits Your Priorities?</h2>
+    <p class="lead">You've named two priorities: a social pilgrim experience, and scenic/historical richness. No route maxes out both — here's how each trades them off.</p>
+    <div class="verdict-grid">
+      <div class="verdict-card">
+        <h4 style="color:var(--frances)">Camino Francés</h4>
+        <div class="score">Social 5/5 · Scenery 3/5 · History 4/5</div>
+        Pick this if a lively, communal atmosphere every single night matters more than solitude or dramatic landscapes. It's the safest, best-supported choice and fits 21 days cleanly.
+      </div>
+      <div class="verdict-card">
+        <h4 style="color:var(--portugues)">Camino Portugués</h4>
+        <div class="score">Social 3/5 · Scenery 4/5 · History 3/5</div>
+        The genuine middle ground — decent company, better scenery than the Francés, an Atlantic finish. Best if you want balance and don't want to over-index on either priority.
+      </div>
+      <div class="verdict-card">
+        <h4 style="color:var(--salvador)">Salvador + Primitivo</h4>
+        <div class="score">Social 1/5 (→5/5 last 4 days) · Scenery 5/5 · History 4/5</div>
+        The best scenery and history of the three, and — because it rejoins the Francés at Melide — it doesn't end quietly. If you're comfortable with two weeks of solitude in exchange for the most spectacular terrain, followed by a genuinely social finish, this is arguably the option that gives you the most of <i>both</i> priorities, just sequentially rather than throughout.
+      </div>
+    </div>
+    <div class="highlight-box">
+      <b>Bottom line:</b> if "social" means constant company throughout, go Francés. If you want the richest scenery and history without giving up a social finish entirely, Salvador + Primitivo is the underrated pick — it just front-loads the solitude. Portugués is the right call if you'd rather not choose and are happy with "pretty good" on both fronts, plus the novelty of finishing at the ocean.
+    </div>
+  </section>
+
+  <section id="alternatives">
+    <h2><span class="num">07</span>A Couple of Other Ideas</h2>
+    <p class="lead">Since you're open to alternatives — two hybrids that might fit "social + scenic/historic" even better than the three original options.</p>
+    <div class="alt-grid">
+      <div class="alt-card">
+        <h3>Camino Portugués Coastal + Variante Espiritual</h3>
+        Same start (Porto) and similar length, but swap the Central route for the Coastal/Senda Litoral through Vigo and Baiona, then finish via the Variante Espiritual — a scenic detour that ends with a short boat crossing on the Ría de Arousa into Padrón, re-enacting the legendary arrival of St. James's remains. More scenic and slightly more historic/legendary flavor than the Central route, while still merging with mainstream Portugués traffic before Santiago for a social finish. Would need similar rest-day padding to reach 21 days.
+      </div>
+      <div class="alt-card">
+        <h3>Camino Primitivo + full Camino Francés finish (Sarria onward)</h3>
+        A variant of Option 3: instead of joining the Francés at Melide (day 16), consider starting the Primitivo a few days later (e.g., skip La Robla–Pajares) and picking up the Francés at Sarria instead of Melide. This trims some of the toughest, most remote Primitivo mountain days in exchange for a longer, more social final stretch (the classic last-100-km Sarria-to-Santiago section), while keeping the Hospitales route and Lugo's Roman walls. A good option if the pure solitude of the full Primitivo feels like too much but you still want its scenery and history.
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Built from your route notes plus current pilgrim-traffic and weather research, July 2026.
+  <ul class="sources">
+    <li><a href="https://caminoweather.com/frances/example/june" target="_blank">June weather, Camino Francés — caminoweather.com</a></li>
+    <li><a href="https://tourismattractions.net/spain/camino-de-santiago-weather" target="_blank">Camino de Santiago seasonal weather guide</a></li>
+    <li><a href="https://stingynomads.com/coastal-vs-central-route-portuguese-camino/" target="_blank">Coastal vs. Central Portuguese Camino — Stingy Nomads</a></li>
+    <li><a href="https://alisononfoot.com/camino-portugues-central-route-or-coastal-route/" target="_blank">Camino Portugués: Central or Coastal? — Alison on Foot</a></li>
+    <li><a href="https://www.neverendingfootsteps.com/camino-primitivo-guide/" target="_blank">Camino Primitivo guide — Never Ending Footsteps</a></li>
+    <li><a href="https://buencamino.store/the-ultimate-guide-to-the-camino-primitivo-in-2026/" target="_blank">Camino Primitivo 2026 guide — Buen Camino Store</a></li>
+    <li><a href="https://www.macsadventure.com/us/blog/camino-del-norte-vs-camino-primitivo/" target="_blank">Camino del Norte vs. Primitivo — Macs Adventure</a></li>
+    <li><a href="https://solviturambulando.es/statistics/2025" target="_blank">Camino de Santiago pilgrim statistics 2025</a></li>
+    <li><a href="https://caminoways.com/camino-de-santiago-statistics" target="_blank">Camino de Santiago statistics — CaminoWays</a></li>
+  </ul>
+</footer>
+
+<script>
+const map = L.map('map', { scrollWheelZoom: false }).setView([42.3, -6.8], 7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 12
+}).addTo(map);
+
+const frances = [
+  [42.3439,-3.6969,"Burgos"],[42.3339,-4.0742,"Hontanas"],[42.4353,-4.3535,"Boadilla del Camino"],
+  [42.3391,-4.6033,"Carrión de los Condes"],[42.3167,-4.8333,"Terradillos de los Templarios"],
+  [42.4167,-5.2333,"El Burgo Ranero"],[42.5987,-5.5671,"León"],[42.5167,-5.7667,"Villadangos del Páramo"],
+  [42.4553,-6.0525,"Astorga"],[42.4833,-6.2667,"Rabanal del Camino"],[42.5667,-6.5833,"Ponferrada"],
+  [42.6072,-6.8106,"Villafranca del Bierzo"],[42.7086,-7.0389,"O Cebreiro"],[42.7539,-7.2394,"Triacastela"],
+  [42.7808,-7.4147,"Sarria"],[42.8069,-7.6156,"Portomarín"],[42.8733,-7.8689,"Palas de Rei"],
+  [42.9147,-8.0142,"Melide"],[42.9278,-8.1592,"Arzúa"],[42.9058,-8.3628,"O Pedrouzo"],[42.8806,-8.5444,"Santiago de Compostela"]
+];
+
+const portugues = [
+  [41.1579,-8.6291,"Porto"],[41.37,-8.63,"Arcos"],[41.5388,-8.6151,"Barcelos"],[41.7702,-8.5836,"Ponte de Lima"],
+  [41.9333,-8.5167,"Rubiães"],[42.05,-8.6444,"Tui"],[42.1333,-8.6389,"O Porriño"],[42.2833,-8.6167,"Redondela"],
+  [42.4333,-8.6333,"Pontevedra"],[42.6,-8.6333,"Caldas de Reis"],[42.7333,-8.6667,"Padrón"],[42.8806,-8.5444,"Santiago de Compostela"],
+  [42.9083,-8.7439,"Negreira"],[42.9167,-9.0167,"Olveiroa"],[42.9078,-9.2626,"Finisterre"]
+];
+
+const salvador = [
+  [42.5987,-5.5671,"León"],[42.8,-5.6333,"La Robla"],[42.9667,-5.65,"Poladura de la Tercia"],
+  [42.9833,-5.7667,"Pajares"],[43.1667,-5.8333,"Pola de Lena"],[43.3603,-5.8448,"Oviedo"],
+  [43.3897,-6.0708,"Grado"],[43.3931,-6.2536,"Salas"],[43.3378,-6.4183,"Tineo"],[43.35,-6.55,"Borres"],
+  [43.3167,-6.7333,"Berducedo"],[43.2333,-6.8833,"Grandas de Salime"],[43.1333,-7.0667,"A Fonsagrada"],
+  [43.0333,-7.35,"O Cádavo"],[43.0097,-7.5567,"Lugo"],[43.0,-7.7,"Ferreira"],[42.9147,-8.0142,"Melide"],
+  [42.9278,-8.1592,"Arzúa"],[42.9058,-8.3628,"O Pedrouzo"],[42.8806,-8.5444,"Santiago de Compostela"]
+];
+
+function drawRoute(points, color){
+  const latlngs = points.map(p => [p[0], p[1]]);
+  const layers = [L.polyline(latlngs, {color: color, weight: 4, opacity: 0.85})];
+  points.forEach(p => {
+    layers.push(
+      L.circleMarker([p[0], p[1]], {radius:4, color: color, fillColor: color, fillOpacity:1, weight:1})
+        .bindPopup("<b>"+p[2]+"</b>")
+    );
+  });
+  return L.layerGroup(layers).addTo(map);
+}
+
+const frGroup = drawRoute(frances, "#c1432b");
+const ptGroup = drawRoute(portugues, "#2f7a5c");
+const svGroup = drawRoute(salvador, "#2b5b8c");
+
+document.getElementById('toggle-frances').addEventListener('change', function(){
+  if(!this.checked){ map.removeLayer(frGroup); } else { frGroup.addTo(map); }
+});
+document.getElementById('toggle-portugues').addEventListener('change', function(){
+  if(!this.checked){ map.removeLayer(ptGroup); } else { ptGroup.addTo(map); }
+});
+document.getElementById('toggle-salvador').addEventListener('change', function(){
+  if(!this.checked){ map.removeLayer(svGroup); } else { svGroup.addTo(map); }
+});
+</script>
+
+</body>
+</html>
