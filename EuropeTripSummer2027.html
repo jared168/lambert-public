@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Santiago to Prague — A Family Itinerary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500;1,9..144,600&family=Oswald:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  :root{
+    --ink:#1C2E40;
+    --parchment:#F1E9D8;
+    --parchment-deep:#E7DCC4;
+    --brass:#B8863B;
+    --postal:#9E3B34;
+    --sage:#3F6B62;
+    --charcoal:#2B2B28;
+    --font-display:'Fraunces', serif;
+    --font-label:'Oswald', sans-serif;
+    --font-body:'Lora', serif;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--parchment);
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(184,134,59,0.06), transparent 40%),
+      radial-gradient(circle at 90% 80%, rgba(63,107,98,0.06), transparent 45%);
+    color:var(--charcoal);
+    font-family:var(--font-body);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  a{color:inherit;}
+  :focus-visible{outline:3px solid var(--sage); outline-offset:3px;}
+
+  .wrap{max-width:920px; margin:0 auto; padding:0 clamp(1.25rem, 4vw, 2.5rem);}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    padding:clamp(2.5rem,6vw,4.5rem) 0 clamp(2rem,4vw,3rem);
+    text-align:center;
+    border-bottom:2px solid var(--ink);
+  }
+  .hero .eyebrow{
+    font-family:var(--font-label);
+    letter-spacing:0.35em;
+    font-size:0.72rem;
+    text-transform:uppercase;
+    color:var(--postal);
+    margin-bottom:0.9rem;
+  }
+  .hero h1{
+    font-family:var(--font-display);
+    font-style:italic;
+    font-weight:500;
+    font-size:clamp(2.4rem, 7vw, 4.6rem);
+    line-height:1.05;
+    margin:0 0 0.6rem;
+    color:var(--ink);
+  }
+  .hero .dates{
+    font-family:var(--font-label);
+    font-size:0.95rem;
+    letter-spacing:0.08em;
+    color:var(--charcoal);
+    margin-bottom:2rem;
+  }
+  .hero .dates strong{color:var(--sage);}
+
+  /* Route strip — signature element */
+  .route-strip{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:0;
+    padding:1.25rem 0 0.5rem;
+  }
+  .route-strip .stop-code{
+    font-family:var(--font-label);
+    font-size:0.85rem;
+    font-weight:600;
+    letter-spacing:0.05em;
+    background:var(--ink);
+    color:var(--parchment);
+    padding:0.35rem 0.7rem;
+    border-radius:2px;
+    white-space:nowrap;
+  }
+  .route-strip .connector{
+    display:flex;
+    align-items:center;
+    padding:0 0.4rem;
+    color:var(--brass);
+    font-size:0.85rem;
+  }
+  .route-strip .connector .dash{
+    width:clamp(10px,3vw,28px);
+    border-top:2px dashed var(--brass);
+    margin:0 4px;
+  }
+
+  /* ---------- TRANSIT CONNECTORS between sections ---------- */
+  .transit{
+    max-width:920px;
+    margin:0 auto;
+    padding:1.4rem clamp(1.25rem,4vw,2.5rem);
+    display:flex;
+    align-items:center;
+    gap:0.9rem;
+    font-family:var(--font-label);
+    font-size:0.85rem;
+    letter-spacing:0.04em;
+    color:var(--ink);
+  }
+  .transit .line{
+    flex:1;
+    border-top:2px dashed var(--brass);
+  }
+  .transit .mode{
+    display:flex;
+    align-items:center;
+    gap:0.5rem;
+    background:var(--parchment-deep);
+    border:1px solid var(--brass);
+    border-radius:999px;
+    padding:0.35rem 0.9rem;
+    white-space:nowrap;
+  }
+  .transit .mode svg{width:16px; height:16px; flex-shrink:0;}
+
+  /* ---------- STOP SECTIONS ---------- */
+  .stop{
+    padding:clamp(2rem,5vw,3.5rem) 0;
+  }
+  .stop-grid{
+    display:grid;
+    grid-template-columns:220px 1fr;
+    gap:clamp(1.5rem,4vw,3rem);
+    align-items:start;
+  }
+  .stop:nth-of-type(even) .stop-grid{
+    direction:rtl;
+  }
+  .stop:nth-of-type(even) .stop-grid > *{
+    direction:ltr;
+  }
+
+  .badge-col{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:0.9rem;
+  }
+  .stamp{
+    position:relative;
+    width:190px;
+    height:190px;
+    border-radius:50%;
+    border:3px solid var(--accent, var(--brass));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transform:rotate(var(--tilt, -4deg));
+    background:
+      repeating-conic-gradient(from 0deg, transparent 0deg 3deg, rgba(0,0,0,0.015) 3deg 6deg);
+  }
+  .stamp::before{
+    content:"";
+    position:absolute;
+    inset:8px;
+    border-radius:50%;
+    border:1.5px dashed var(--accent, var(--brass));
+    opacity:0.65;
+  }
+  .stamp svg{ width:118px; height:118px; }
+  .stamp img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    border-radius:50%;
+    filter:sepia(0.18) contrast(1.03);
+  }
+  .stamp-caption{
+    font-family:var(--font-label);
+    font-size:0.68rem;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--accent, var(--brass));
+    text-align:center;
+    transform:rotate(var(--tilt, -4deg));
+  }
+
+  .stop-content .eyebrow{
+    font-family:var(--font-label);
+    font-size:0.72rem;
+    letter-spacing:0.28em;
+    text-transform:uppercase;
+    color:var(--accent, var(--brass));
+    margin-bottom:0.5rem;
+  }
+  .stop-content h2{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:clamp(1.9rem,4.5vw,2.7rem);
+    margin:0 0 0.4rem;
+    color:var(--ink);
+  }
+  .stop-meta{
+    font-family:var(--font-label);
+    font-size:0.85rem;
+    letter-spacing:0.05em;
+    color:var(--charcoal);
+    margin-bottom:1rem;
+    display:flex;
+    flex-wrap:wrap;
+    gap:0.6rem 1.2rem;
+  }
+  .stop-meta span strong{ color:var(--accent, var(--postal)); }
+
+  .stop-content p{
+    margin:0 0 1.1rem;
+    max-width:56ch;
+    font-size:1.02rem;
+  }
+
+  .kid-note{
+    max-width:56ch;
+    background:var(--parchment-deep);
+    border-left:3px solid var(--accent, var(--brass));
+    padding:0.65rem 0.9rem;
+    margin:0 0 1.2rem;
+    font-size:0.92rem;
+    font-style:italic;
+    border-radius:0 8px 8px 0;
+  }
+  .kid-note strong{
+    font-style:normal;
+    font-family:var(--font-label);
+    font-size:0.72rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--accent, var(--postal));
+    display:block;
+    margin-bottom:0.2rem;
+  }
+
+  .highlights{
+    list-style:none;
+    margin:0;
+    padding:0;
+    display:flex;
+    flex-wrap:wrap;
+    gap:0.5rem 0.6rem;
+  }
+  .highlights li{
+    font-family:var(--font-label);
+    font-size:0.78rem;
+    letter-spacing:0.03em;
+    background:var(--parchment-deep);
+    border:1px solid var(--accent, var(--brass));
+    color:var(--ink);
+    padding:0.4rem 0.85rem;
+    border-radius:999px;
+  }
+
+  /* ---------- FOOTER ---------- */
+  .summary{
+    border-top:2px solid var(--ink);
+    margin-top:1rem;
+    padding:clamp(2.5rem,6vw,4rem) 0;
+    text-align:center;
+  }
+  .summary h3{
+    font-family:var(--font-display);
+    font-style:italic;
+    font-weight:500;
+    font-size:clamp(1.6rem,4vw,2.2rem);
+    color:var(--ink);
+    margin:0 0 1.8rem;
+  }
+  .stat-row{
+    display:flex;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:clamp(1.5rem,5vw,3.5rem);
+    margin-bottom:1.8rem;
+  }
+  .stat{
+    font-family:var(--font-label);
+  }
+  .stat .num{
+    display:block;
+    font-family:var(--font-display);
+    font-size:2.4rem;
+    color:var(--postal);
+    line-height:1;
+  }
+  .stat .label{
+    font-size:0.7rem;
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    color:var(--charcoal);
+  }
+  .summary .note{
+    max-width:48ch;
+    margin:0 auto;
+    font-family:var(--font-body);
+    font-style:italic;
+    color:var(--charcoal);
+    font-size:0.95rem;
+  }
+
+  @media (max-width: 680px){
+    .stop-grid{ grid-template-columns:1fr; }
+    .stop:nth-of-type(even) .stop-grid{ direction:ltr; }
+    .badge-col{ margin-bottom:0.5rem; }
+    .route-strip .stop-code{ font-size:0.7rem; padding:0.3rem 0.5rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior:auto; }
+  }
+
+  /* ---------- ROUTE MAP ---------- */
+  .map-frame{
+    margin:1.75rem auto 0.5rem;
+    max-width:820px;
+    border:3px solid var(--ink);
+    border-radius:16px;
+    padding:6px;
+    background:var(--parchment-deep);
+    box-shadow:0 6px 0 rgba(28,46,64,0.15);
+  }
+  #trip-map{
+    height:clamp(260px, 40vw, 400px);
+    width:100%;
+    border-radius:11px;
+    filter:sepia(0.25) saturate(0.75) contrast(1.02) brightness(0.98);
+  }
+  .map-frame .map-caption{
+    font-family:var(--font-label);
+    font-size:0.68rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--ink);
+    text-align:center;
+    padding:0.5rem 0 0.2rem;
+  }
+  .pin-badge{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:26px;
+    height:26px;
+    border-radius:50%;
+    border:2px solid var(--parchment);
+    color:var(--parchment);
+    font-family:var(--font-label);
+    font-weight:600;
+    font-size:0.75rem;
+    box-shadow:0 2px 4px rgba(0,0,0,0.35);
+  }
+  .leaflet-popup-content-wrapper{
+    background:var(--parchment);
+    color:var(--ink);
+    border-radius:10px;
+    font-family:var(--font-body);
+  }
+  .leaflet-popup-content b{ font-family:var(--font-display); font-size:1rem; }
+  .leaflet-popup-tip{ background:var(--parchment); }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">A Family Journey · June 16 – July 13, 2027</div>
+    <h1>Santiago&nbsp;to&nbsp;Prague</h1>
+    <div class="dates">28 days · <strong>7 stops</strong> · 5 countries · trains, one boat, and a couple of short flights</div>
+    <div class="route-strip" aria-label="Route overview">
+      <span class="stop-code">SCQ</span>
+      <span class="connector"><span class="dash"></span>✈<span class="dash"></span></span>
+      <span class="stop-code">BCN</span>
+      <span class="connector"><span class="dash"></span>✈<span class="dash"></span></span>
+      <span class="stop-code">LUZ</span>
+      <span class="connector"><span class="dash"></span>🚆<span class="dash"></span></span>
+      <span class="stop-code">MUC</span>
+      <span class="connector"><span class="dash"></span>🚆<span class="dash"></span></span>
+      <span class="stop-code">SZG</span>
+      <span class="connector"><span class="dash"></span>🚆<span class="dash"></span></span>
+      <span class="stop-code">VIE</span>
+      <span class="connector"><span class="dash"></span>🚆<span class="dash"></span></span>
+      <span class="stop-code">PRG</span>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="map-frame">
+      <div id="trip-map" role="img" aria-label="Map of the trip route from Santiago de Compostela to Prague"></div>
+      <div class="map-caption">The full route — tap a pin for details</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- STOP 1: SANTIAGO -->
+  <section class="stop" style="--accent:var(--brass);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:-5deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Catedral_de_Santiago_de_Compostela,_la_Praza_do_Obradoiro.jpg?width=500" alt="Cathedral of Santiago de Compostela, Praza do Obradoiro">
+        </div>
+        <div class="stamp-caption">Cathedral&nbsp;of&nbsp;Santiago</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 1 · Galicia, Spain</div>
+        <h2>Santiago de Compostela</h2>
+        <div class="stop-meta">
+          <span><strong>Jun 16–19</strong></span>
+          <span>3 nights</span>
+          <span>70–74°F</span>
+        </div>
+        <p>The fixed starting point — the pilgrim city at the end of the Camino de Santiago. Small, walkable, and full of granite arcades and Galician cider bars. An easy, gentle landing before the trip properly begins. Alameda Park is a good decompression spot after the flight — playgrounds, geese, and a classic postcard view back at the cathedral spires.</p>
+        <p class="kid-note"><strong>Kid pick</strong>Try to time a visit around the Pilgrim's Mass — if the Botafumeiro (the giant incense burner) swings that day, it flies across the whole cathedral at up to 40mph. Genuinely one of the most memorable things they'll see on the entire trip, and worth checking the schedule as soon as you arrive.</p>
+        <ul class="highlights">
+          <li>Praza do Obradoiro</li>
+          <li>Cathedral & pilgrim's mass</li>
+          <li>Cidade Vella wandering</li>
+          <li>Mercado de Abastos</li>
+          <li>Alameda Park playground</li>
+          <li>Botafumeiro (if it swings)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="transit">
+    <div class="line"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none"><path d="M2 16l20-7-4 8 4 8-20-7 4-1-4-1z" fill="var(--ink)"/></svg> Flight · ~1h45</div>
+    <div class="line"></div>
+  </div>
+
+  <!-- STOP 2: BARCELONA -->
+  <section class="stop" style="--accent:var(--postal);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:4deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/La_Sagrada_Familia_Barcelona.jpg?width=500" alt="Sagrada Família, Barcelona">
+        </div>
+        <div class="stamp-caption">Sagrada&nbsp;Família</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 2 · Catalonia, Spain</div>
+        <h2>Barcelona</h2>
+        <div class="stop-meta">
+          <span><strong>Jun 19–24</strong></span>
+          <span>5 nights</span>
+          <span>79–83°F</span>
+        </div>
+        <p>The trip's Mediterranean anchor, and the longest stay for good reason — Gaudí's fantastical buildings, the Gothic Quarter's tangle of alleys, real beach days, and a mountain monastery within easy reach. Casa Batlló's dragon-scale roof is worth a look even from the outside if you skip the ticket price, and the beachfront promenade is flat and easy for renting bikes as a family.</p>
+        <p class="kid-note"><strong>Kid pick</strong>The mosaic salamander at Park Güell is the photo everyone takes, but save some energy for the evening: the Magic Fountain at Montjuïc puts on a free lights-and-music show after dark that's an easy, low-key way to end a big day without another ticket or line.</p>
+        <ul class="highlights">
+          <li>Sagrada Família</li>
+          <li>Park Güell</li>
+          <li>Barceloneta beach</li>
+          <li>Gràcia neighborhood</li>
+          <li>Montserrat day trip</li>
+          <li>Magic Fountain show</li>
+          <li>Beachfront bike ride</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="transit">
+    <div class="line"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none"><path d="M2 16l20-7-4 8 4 8-20-7 4-1-4-1z" fill="var(--ink)"/></svg> Flight to Zurich · ~1h45 + short train</div>
+    <div class="line"></div>
+  </div>
+
+  <!-- STOP 3: LUCERNE -->
+  <section class="stop" style="--accent:var(--sage);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:-3deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Luzern_Kapellbruecke.jpg?width=500" alt="Kapellbrücke, Lucerne">
+        </div>
+        <div class="stamp-caption">Kapellbrücke</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 3 · Central Switzerland</div>
+        <h2>Lucerne</h2>
+        <div class="stop-meta">
+          <span><strong>Jun 24–28</strong></span>
+          <span>4 nights</span>
+          <span>71–75°F — coolest stop</span>
+        </div>
+        <p>The trip's breather — a lakeside old town with the Alps right behind it. Home to the steepest cogwheel railway in the world, which will very likely be the girls' favorite single day of the whole trip. Between boat rides and mountain views, there's also a proper lakeside swimming spot (the Lido) for a lazy afternoon.</p>
+        <p class="kid-note"><strong>Kid pick</strong>Partway up Mt. Pilatus at Fräkmüntegg there's a summer toboggan run — a metal track you sled down yourself, controlling your own speed. It's a genuine highlight, and easy to do right after the cogwheel train or cable car ride, no extra travel required.</p>
+        <ul class="highlights">
+          <li>Mt. Pilatus cogwheel railway</li>
+          <li>Fräkmüntegg toboggan run</li>
+          <li>Lake Lucerne boat cruise</li>
+          <li>Kapellbrücke & old town</li>
+          <li>Swiss Museum of Transport</li>
+          <li>Lido lake swimming</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="transit">
+    <div class="line"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="14" rx="3" fill="var(--ink)"/><circle cx="8" cy="20" r="1.6" fill="var(--ink)"/><circle cx="16" cy="20" r="1.6" fill="var(--ink)"/></svg> Direct train · ~4h</div>
+    <div class="line"></div>
+  </div>
+
+  <!-- STOP 4: MUNICH -->
+  <section class="stop" style="--accent:var(--brass);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:5deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Marienplatz,Munich,Germany.jpg?width=500" alt="Marienplatz, Munich">
+        </div>
+        <div class="stamp-caption">Marienplatz</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 4 · Bavaria, Germany</div>
+        <h2>Munich</h2>
+        <div class="stop-meta">
+          <span><strong>Jun 28–Jul 2</strong></span>
+          <span>4 nights</span>
+          <span>75–79°F</span>
+        </div>
+        <p>Bavaria's capital, and the top-priority stop of the whole trip — grand squares, beer gardens, an excellent science museum, and a genuine fairytale castle within day-trip range. The English Garden is huge and easygoing — rent a rowboat, watch the surfers who ride the standing wave on the Eisbach river, and grab pretzels at a beer garden table.</p>
+        <p class="kid-note"><strong>Kid pick</strong>The Deutsches Museum has entire wings built for hands-on exploring — walk-through mining tunnels, a real planetarium, buttons and levers everywhere. Budget at least half a day; it's the kind of museum kids don't want to leave.</p>
+        <ul class="highlights">
+          <li>Marienplatz & Glockenspiel</li>
+          <li>English Garden</li>
+          <li>Deutsches Museum</li>
+          <li>Neuschwanstein Castle day trip</li>
+          <li>Rowboat rental, English Garden</li>
+          <li>Eisbach river surfers</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="transit">
+    <div class="line"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="14" rx="3" fill="var(--ink)"/><circle cx="8" cy="20" r="1.6" fill="var(--ink)"/><circle cx="16" cy="20" r="1.6" fill="var(--ink)"/></svg> Direct train · ~1h30</div>
+    <div class="line"></div>
+  </div>
+
+  <!-- STOP 5: SALZBURG -->
+  <section class="stop" style="--accent:var(--sage);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:-4deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Salzburg_-_Festung_Hohensalzburg.JPG?width=500" alt="Hohensalzburg Fortress, Salzburg">
+        </div>
+        <div class="stamp-caption">Hohensalzburg</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 5 · Salzburg, Austria</div>
+        <h2>Salzburg</h2>
+        <div class="stop-meta">
+          <span><strong>Jul 2–5</strong></span>
+          <span>3 nights</span>
+          <span>73–77°F</span>
+        </div>
+        <p>Mozart's birthplace, tucked right against the Alps — with enough time this round for an unhurried day trip out to Hallstatt, the impossibly picturesque lake village everyone's seen a photo of. The funicular ride up to the fortress is an attraction in itself, and Mirabell Gardens has a playground alongside the famous Sound of Music film locations.</p>
+        <p class="kid-note"><strong>Kid pick</strong>On the Hallstatt day trip, the Salzwelten salt mine tour includes a wooden slide down between mine levels — an old miners' shortcut, and an instant hit with kids. Pair it with a boat ride on the lake for one of the best days of the whole trip.</p>
+        <ul class="highlights">
+          <li>Altstadt & Hohensalzburg Fortress</li>
+          <li>Mirabell Gardens</li>
+          <li>Sound of Music sites</li>
+          <li>Hallstatt day trip</li>
+          <li>Salzwelten salt mine slide</li>
+          <li>Fortress funicular ride</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="transit">
+    <div class="line"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="14" rx="3" fill="var(--ink)"/><circle cx="8" cy="20" r="1.6" fill="var(--ink)"/><circle cx="16" cy="20" r="1.6" fill="var(--ink)"/></svg> Direct Railjet · ~2h30</div>
+    <div class="line"></div>
+  </div>
+
+  <!-- STOP 6: VIENNA -->
+  <section class="stop" style="--accent:var(--postal);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:3deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Sch%C3%B6nbrunn_Palace,_Vienna.JPG?width=500" alt="Schönbrunn Palace, Vienna">
+        </div>
+        <div class="stamp-caption">Schönbrunn</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 6 · Vienna, Austria</div>
+        <h2>Vienna</h2>
+        <div class="stop-meta">
+          <span><strong>Jul 5–8</strong></span>
+          <span>3 nights</span>
+          <span>77–81°F — warmest stop</span>
+        </div>
+        <p>Imperial boulevards, a palace built for an empress, and enough gelato and Sachertorte to go around. The city's warmest of the trip, but nothing close to a heatwave. Prater park has a mix of gentle and thrill rides depending on how brave the girls are feeling, plus plenty of shade and snack stands for a lazy afternoon.</p>
+        <p class="kid-note"><strong>Kid pick</strong>Schönbrunn's zoo is the oldest in the world and home to giant pandas, and right next door is a real hedge maze the girls can get properly lost in. Easily fills a whole morning, and it's all inside the same palace grounds as everything else you're already visiting.</p>
+        <ul class="highlights">
+          <li>Schönbrunn Palace & gardens</li>
+          <li>Prater amusement park</li>
+          <li>Naschmarkt</li>
+          <li>Grand coffeehouses</li>
+          <li>Schönbrunn Zoo & hedge maze</li>
+          <li>Giant Ferris Wheel, Prater</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="transit">
+    <div class="line"></div>
+    <div class="mode"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="14" rx="3" fill="var(--ink)"/><circle cx="8" cy="20" r="1.6" fill="var(--ink)"/><circle cx="16" cy="20" r="1.6" fill="var(--ink)"/></svg> Direct Railjet · ~4h</div>
+    <div class="line"></div>
+  </div>
+
+  <!-- STOP 7: PRAGUE -->
+  <section class="stop" style="--accent:var(--brass);">
+    <div class="wrap stop-grid">
+      <div class="badge-col">
+        <div class="stamp" style="--tilt:-5deg;">
+          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/The_Castle_and_Charles_Bridge,_Prague_-_7982.jpg?width=500" alt="Prague Castle and Charles Bridge">
+        </div>
+        <div class="stamp-caption">Charles&nbsp;Bridge</div>
+      </div>
+      <div class="stop-content">
+        <div class="eyebrow">Stop 7 · Prague, Czechia</div>
+        <h2>Prague</h2>
+        <div class="stop-meta">
+          <span><strong>Jul 8–13</strong></span>
+          <span>5 nights</span>
+          <span>73–77°F</span>
+        </div>
+        <p>The trip's unhurried finale — the longest stay after Barcelona, on purpose. A genuine fairy-tale city built for wandering slowly, before the flight home. The funicular up Petřín Hill is an easy, scenic break from walking, with a mini Eiffel Tower lookalike and a genuinely funny mirror maze at the top.</p>
+        <p class="kid-note"><strong>Kid pick</strong>Catch an evening marionette show — Prague's puppet tradition runs deep, performances are visual enough that language isn't a barrier, and it's a fun, low-key way to fill an evening after a big day of walking. Pair the day with Petřín's mirror maze for laughs.</p>
+        <ul class="highlights">
+          <li>Charles Bridge</li>
+          <li>Prague Castle</li>
+          <li>Old Town Square & Astronomical Clock</li>
+          <li>Vinohrady neighborhood</li>
+          <li>Petřín funicular & mirror maze</li>
+          <li>Marionette show</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="summary">
+  <div class="wrap">
+    <h3>Fly home July 13</h3>
+    <div class="stat-row">
+      <div class="stat"><span class="num">28</span><span class="label">Days</span></div>
+      <div class="stat"><span class="num">7</span><span class="label">Stops</span></div>
+      <div class="stat"><span class="num">5</span><span class="label">Countries</span></div>
+      <div class="stat"><span class="num">2</span><span class="label">Flights</span></div>
+    </div>
+    <p class="note">Spain → Switzerland → Germany → Austria → Czechia, mostly by rail, for a family of four.</p>
+    <p class="note" style="font-size:0.72rem; opacity:0.6; margin-top:1rem;">Photos via Wikimedia Commons, various contributors, CC BY-SA / CC0.</p>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  (function(){
+    var stops = [
+      { name:"Santiago de Compostela", meta:"Jun 16–19 · 3 nights", lat:42.8768606, lng:-8.5441729, color:"#B8863B" },
+      { name:"Barcelona",               meta:"Jun 19–24 · 5 nights", lat:41.3874374, lng:2.1686496,  color:"#9E3B34" },
+      { name:"Lucerne",                 meta:"Jun 24–28 · 4 nights", lat:47.0501682, lng:8.3093072,  color:"#3F6B62" },
+      { name:"Munich",                  meta:"Jun 28–Jul 2 · 4 nights", lat:48.1351253, lng:11.5819806, color:"#B8863B" },
+      { name:"Salzburg",                meta:"Jul 2–5 · 3 nights",  lat:47.8014154, lng:13.0448441, color:"#3F6B62" },
+      { name:"Vienna",                  meta:"Jul 5–8 · 3 nights",  lat:48.2080696, lng:16.3713095, color:"#9E3B34" },
+      { name:"Prague",                  meta:"Jul 8–13 · 5 nights, fly home", lat:50.0755381, lng:14.4378005, color:"#B8863B" }
+    ];
+
+    var map = L.map('trip-map', { scrollWheelZoom:false });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution:'&copy; OpenStreetMap contributors',
+      maxZoom:18
+    }).addTo(map);
+
+    var latlngs = stops.map(function(s){ return [s.lat, s.lng]; });
+
+    L.polyline(latlngs, {
+      color:'#B8863B',
+      weight:3,
+      opacity:0.9,
+      dashArray:'8 8'
+    }).addTo(map);
+
+    stops.forEach(function(s, i){
+      var icon = L.divIcon({
+        className:'',
+        html:'<div class="pin-badge" style="background:' + s.color + ';">' + (i+1) + '</div>',
+        iconSize:[26,26],
+        iconAnchor:[13,13],
+        popupAnchor:[0,-13]
+      });
+      L.marker([s.lat, s.lng], { icon:icon })
+        .addTo(map)
+        .bindPopup('<b>' + s.name + '</b><br>' + s.meta);
+    });
+
+    map.fitBounds(latlngs, { padding:[28,28] });
+
+    // Allow scroll-zoom once the user actually interacts with the map
+    map.on('click', function(){ map.scrollWheelZoom.enable(); });
+  })();
+</script>
+
+</body>
+</html>
